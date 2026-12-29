@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Palo - Times Table Trainer</title>
+<style>
+body {
+  font-family: sans-serif;
+  text-align: center;
+  background: #f0f8ff;
+  padding: 20px;
+}
+
+#header {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 20px;
+  font-size: 1em;
+}
+
+#question {
+  font-size: 1.5em;
+  margin: 20px 0;
+}
+
+#choices {
+  display: grid;
+  grid-template-areas:
+    ". up ."
+    "left . right"
+    ". down .";
+  grid-template-columns: repeat(3, 80px);
+  grid-template-rows: repeat(3, 80px);
+  gap: 10px;
+  justify-content: center;
+  align-items: center;
+  margin: 20px auto;
+}
+
+#up { grid-area: up; }
+#down { grid-area: down; }
+#left { grid-area: left; }
+#right { grid-area: right; }
+
+.choice {
+  padding: 15px 20px;
+  font-size: 1.2em;
+  background: #e0e0e0;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+#feedback {
+  margin-top: 20px;
+  font-size: 1.2em;
+}
+#titleScreen {
+  text-align: center;
+  padding-top: 100px;
+}
+
+#titleScreen h1 {
+  font-size: 3em;
+  color: #4682b4;
+}
+
+#titleScreen p {
+  font-size: 1.2em;
+  margin: 10px;
+}
+
+#startBtn {
+  padding: 10px 20px;
+  font-size: 1.2em;
+  background-color: #4caf50;
+  border: none;
+  border-radius: 8px;
+  color: white;
+  cursor: pointer;
+}
+
+#restartBtn {
+  margin-top: 20px;
+  padding: 10px 20px;
+  font-size: 1.1em;
+  background-color: #007acc;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+</style>
+</head>
+<body>
+  <div id="titleScreen">
+    <h1>Palo</h1>
+    <p>Master the Times Tables!</p>
+    <button id="startBtn">Start Game</button>
+  </div>
+
+  <div id="gameUI" style="display: none;">
+    <div id="header">
+      <span id="accuracy">Accuracy: 0%</span>
+      <span id="streak">In a row: 0</span>
+      <span id="totalCorrect">Correct: 0</span>
+    </div>
+
+    <div id="question">What is 2 × 3?</div>
+
+    <div id="choices">
+      <button id="up" class="choice">6</button>
+      <button id="left" class="choice">4</button>
+      <button id="right" class="choice">8</button>
+      <button id="down" class="choice">5</button>
+    </div>
+
+	<button id="restartBtn" style="display: none;">Restart</button>
+
+    <div id="feedback"></div>
+  </div>
+
+  <audio id="correctSound" src="sounds/correct.mp3" preload="auto"></audio>
+  <audio id="incorrectSound" src="sounds/incorrect.mp3" preload="auto"></audio>
+
+<script>
+const questionEl = document.getElementById("question");
+const choices = {
+  up: document.getElementById("up"),
+  down: document.getElementById("down"),
+  left: document.getElementById("left"),
+  right: document.getElementById("right")
+};
+const feedback = document.getElementById("feedback");
+const accuracyEl = document.getElementById("accuracy");
+const streakEl = document.getElementById("streak");
+const totalCorrectEl = document.getElementById("totalCorrect");
+
+const startBtn = document.getElementById("startBtn");
+const titleScreen = document.getElementById("titleScreen");
+const gameUI = document.getElementById("gameUI");
+const correctSound = document.getElementById("correctSound");
+const incorrectSound = document.getElementById("incorrectSound");
+
+startBtn.addEventListener("click", () => {
+  titleScreen.style.display = "none";
+  gameUI.style.display = "block";
+  generateQuestion();
+});
+
+let correctAnswer, correctKey, lastQuestion = "";
+let correctCount = 0, streak = 0, totalQuestions = 0;
+let maxFactor = 6;
+
+function getRandomInt(min, max) {
+  return Math.floor(Math.random() * (max - min + 1)) + min;
+}
+
+function generateQuestion() {
+  let a, b, q;
+  do {
+    a = getRandomInt(2, maxFactor);
+    b = getRandomInt(2, maxFactor);
+    q = `${a} × ${b}`;
+  } while (q === lastQuestion);
+  lastQuestion = q;
+  correctAnswer = a * b;
+
+  const answers = new Set([correctAnswer]);
+  while (answers.size < 4) {
+    let fake = correctAnswer + getRandomInt(-10, 10);
+    if (fake > 0) answers.add(fake);
+  }
+
+  const answerArray = Array.from(answers);
+  shuffleArray(answerArray);
+
+  const keys = Object.keys(choices);
+  correctKey = keys[answerArray.indexOf(correctAnswer)];
+
+  questionEl.textContent = `What is ${q}?`;
+  keys.forEach((k, i) => choices[k].textContent = answerArray[i]);
+}
+
+function shuffleArray(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = getRandomInt(0, i);
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+}
+
+function handleAnswer(key) {
+  totalQuestions++;
+  if (key === correctKey) {
+    correctSound.play();
+	feedback.textContent = "✔️ Correct!";
+    feedback.style.color = "green";
+    correctCount++;
+    streak++;
+    if (correctCount % 10 === 0 && maxFactor < 12) maxFactor++;
+  } else {
+    incorrectSound.play();
+	feedback.textContent = `✖️ Nope! It was ${correctAnswer}`;
+    feedback.style.color = "red";
+    streak = 0;
+  }
+
+  updateStats();
+
+  if (correctCount >= 100) {
+    questionEl.textContent = "🎉 You mastered the tables!";
+    feedback.textContent = "";
+    document.getElementById("choices").style.display = "none";
+  } else {
+    setTimeout(() => {
+      feedback.textContent = "";
+      generateQuestion();
+    }, 1000);
+  }
+}
+
+function updateStats() {
+  accuracyEl.textContent = `Accuracy: ${Math.round((correctCount / totalQuestions) * 100)}%`;
+  streakEl.textContent = streak > 1 ? `In a row: ${streak}` : "";
+  totalCorrectEl.textContent = `Correct: ${correctCount}`;
+}
+
+document.addEventListener("keydown", (e) => {
+  if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) {
+    handleAnswer(e.key.replace("Arrow", "").toLowerCase());
+  }
+});
+
+document.getElementById("restartBtn").addEventListener("click", () => {
+  correctCount = 0;
+  streak = 0;
+  totalQuestions = 0;
+  maxFactor = 6;
+  lastQuestion = "";
+  updateStats();
+  document.getElementById("choices").style.display = "grid";
+  document.getElementById("restartBtn").style.display = "none";
+  generateQuestion();
+});
+
+Object.keys(choices).forEach((key) => {
+  choices[key].addEventListener("click", () => handleAnswer(key));
+});
+
+
+
+generateQuestion();
+</script>
+</body>
+</html>
