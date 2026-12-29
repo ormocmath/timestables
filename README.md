@@ -1,0 +1,1 @@
+Timestable html/css/javascript to run in standard browser on computer/tablet/smartphone, as a game that is self-contained, for assisting with times table learning with no server interaction, thus suitable for low-load interaction from anywhere
